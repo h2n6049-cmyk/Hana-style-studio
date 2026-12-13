@@ -86,10 +86,17 @@ nav button.on{color:#e1c392;box-shadow:inset 0 2px 0 #c49b65}
 .brand-header:after{content:"✧";position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);padding:0 9px;background:#100c09;color:#d8bd91;font-size:13px}
 @media(max-width:380px){.brand-emblem{width:58px;height:58px;flex-basis:58px;font-size:43px;line-height:56px}.brand-copy b{font-size:21px}.brand-copy .brand-tag{font-size:7px;letter-spacing:.6px}}
 
+.language-switch{position:absolute;top:10px;left:8px;width:auto;min-height:34px;margin:0;padding:4px 8px;font:12px Arial,sans-serif;background:#0c0a08;color:#e3c79a;border:1px solid #8c6a42;border-radius:8px;z-index:2}
+html[lang="en"] body{direction:ltr;text-align:left;font-family:Arial, sans-serif}
+html[lang="en"] header{text-align:center}
+html[lang="en"] .card,html[lang="en"] input,html[lang="en"] select,html[lang="en"] textarea,html[lang="en"] .panel{text-align:left;direction:ltr}
+html[lang="en"] h2{border-right:0;border-left:2px solid #b58a55;padding-right:0;padding-left:10px}
+html[lang="en"] nav button{direction:ltr}
+html[lang="en"] .panel{direction:ltr}
 </style>
 </head>
 <body>
-<header class="brand-header"><div class="brand-emblem" aria-label="HANA monogram">H<span>✦</span></div><div class="brand-copy"><b>HANA STYLE</b><span class="brand-studio">S T U D I O</span><span class="brand-tag">MAISON DE STYLE · IRANIAN HERITAGE</span><span id="sub">استودیو مدیریت برند</span></div></header>
+<header class="brand-header"><select id="languageSwitch" aria-label="Language" class="language-switch" onchange="setLanguage(this.value)"><option value="fa">فارسی</option><option value="en">English</option></select><div class="brand-emblem" aria-label="HANA monogram">H<span>✦</span></div><div class="brand-copy"><b>HANA STYLE</b><span class="brand-studio">S T U D I O</span><span class="brand-tag">MAISON DE STYLE · IRANIAN HERITAGE</span><span id="sub">استودیو مدیریت برند</span></div></header>
 <div id="main"></div>
 <nav id="nav"></nav>
 <div id="sheet"></div>
@@ -195,11 +202,11 @@ function applyBackup(d){
   if(!save()){S=previous;storageIssue=oldIssue;return toast('ذخیره نسخه بازیابی‌شده تأیید نشد؛ اطلاعات قبلی حفظ شد. فضای ذخیره‌سازی را بررسی کن.')}
   closeSheet();render();toast('اطلاعات بازیابی شد؛ نسخه ایمنی قبلی هم نگهداری شد.');
 }
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+function toast(m){const t=$('#toast');t.textContent=translateText(m);t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
 function upsert(k,o){const a=S[k],i=a.findIndex(x=>x.id===o.id);i<0?a.push(o):a[i]=o;save();closeSheet();render()}
 function del(k,id){const n=S[k].length;S[k]=S[k].filter(x=>x.id!==id);const ok=S[k].length<n;save();closeSheet();render();toast(!ok?'موردی برای حذف پیدا نشد':canSave?'حذف شد':'حذف شد، اما مرورگر نتوانست تغییر را ذخیره کند')}
 function closeSheet(){$('#sheet').classList.remove('open')}
-function askSheet(t,h,ok,fn){$('#sheet').innerHTML=`<div class="panel" role="dialog" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${h}<div class="row"><button class="btn" id="ok">${esc(ok)}</button><button class="btn ghost" id="cx">انصراف</button></div></div>`;$('#sheet').classList.add('open');$('#cx').onclick=closeSheet;$('#ok').onclick=fn}
+function askSheet(t,h,ok,fn){$('#sheet').innerHTML=`<div class="panel" role="dialog" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${h}<div class="row"><button class="btn" id="ok">${esc(ok)}</button><button class="btn ghost" id="cx">انصراف</button></div></div>`;$('#sheet').classList.add('open');applyLanguage();$('#cx').onclick=closeSheet;$('#ok').onclick=fn}
 const SMP={products:{p1:'Card holder',p2:'Bifold wallet',p3:'Key fob'},posts:{c1:'Making a card holder in 30 seconds',c2:'Poll: which colour next?',c3:'Edge burnishing close-up',c4:'Bifold wallet flat lay'},orders:{o1:'Anna K.',o2:'Market stall'}};
 const isSample=(k,o)=>SMP[k][o.id]!==undefined&&SMP[k][o.id]===(k==='products'?o.name:k==='posts'?o.title:o.customer);
 function samplePlan(){const used=new Set(S.orders.filter(o=>!isSample('orders',o)).map(o=>o.product));const sp=S.products.filter(p=>isSample('products',p));return{products:sp.filter(p=>!used.has(p.id)),keptP:sp.filter(p=>used.has(p.id)),posts:S.posts.filter(p=>isSample('posts',p)),orders:S.orders.filter(o=>isSample('orders',o))}}
@@ -211,6 +218,7 @@ function sheet(title,fields,vals,onSave,onDel,onInput){
     return f.t==='number'?`<input id="f_${f.k}" type="text" inputmode="numeric" autocomplete="off" value="${v}">`:`<input id="f_${f.k}" type="${f.t||'text'}" value="${v}">`};
   $('#sheet').innerHTML=`<div class="panel" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${fields.map(f=>f.t==='info'?'<div id="live" class="note"></div>':`<label>${f.l}${fh(f)}</label>`).join('')}<div class="row"><button class="btn" id="sv">ذخیره</button>${onDel?'<button class="btn ghost" id="dl">حذف</button>':''}<button class="btn ghost" id="cx">انصراف</button></div></div>`;
   $('#sheet').classList.add('open');
+  applyLanguage();
   $('#cx').onclick=closeSheet;
   if(onInput){$('#sheet .panel').addEventListener('input',onInput);onInput()}
   $('#sv').onclick=()=>{const v={};fields.forEach(f=>{if(f.t==='info')return;const x=$('#f_'+f.k).value;v[f.k]=f.t==='number'?(x===''?'':num(nd(x))):x});onSave(v)};
@@ -335,11 +343,45 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('change',e=>{const v=e.target.dataset.v;if(v)sel[v]=e.target.value});
 document.addEventListener('change',e=>{if(e.target.id==='backupFile'&&e.target.files&&e.target.files[0])ACT.fileRestore(e.target.files[0])});
 
+const LANG_KEY='hana-style-language';
+let appLang='fa';
+const EN={
+'استودیو مدیریت برند':'Brand management studio','استودیو · داده‌های نمونه (از بخش گزارش‌ها قابل پاک‌کردن)':'Studio · sample data (can be cleared in Reports)',
+'برنامه‌ریزی':'Planning','محصولات':'Products','سفارش‌ها':'Orders','ایده‌ها':'Ideas','گزارش‌ها':'Reports','برنامه‌ریزی محتوا':'Content planner','مورد در انتظار تولید یا انتشار':'items awaiting creation or publication','مورد منتشرشده':'published items','افزودن پست، ریلز یا استوری':'Add post, reel or story','هنوز محتوایی برنامه‌ریزی نشده است. اولین ایده‌ات را اضافه کن یا از بخش ایده‌ها کمک بگیر.':'No content planned yet. Add your first idea or get help from the Ideas section.','سناریو ذخیره شده':'Script saved','دسترسی':'Reach','پسند':'Likes','ذخیره':'Saves','کلیک':'Clicks',
+'افزودن محصول':'Add product','هزینه':'Cost','سود':'Profit','موجودی:':'Stock:','برای ثبت قیمت و محاسبه سود، اولین محصولت را اضافه کن.':'Add your first product to enter its price and calculate profit.','ثبت سفارش جدید':'Add new order','هنوز سفارشی ثبت نشده است.':'No orders yet.','مجموع سفارش':'Order total','مشتری':'Customer','ایده‌ها و سناریوی ریلز':'Ideas and reel scripts','محصول':'Product','هانا استایل (عمومی)':'HANA STYLE (general)','هدف':'Goal','نمایش مراحل ساخت':'Show the making process','اعتمادسازی و تجربه مشتری':'Build trust and customer experience','آموزش':'Education','معرفی و فروش':'Product introduction and sales','قالب محتوا':'Content format','دریافت ایده':'Generate ideas','کمک گرفتن از کلود':'Get help from Claude','ایده‌های پیشنهادی':'Suggested ideas','افزودن به برنامه':'Add to plan','نوشتن سناریو':'Write a script','سناریو':'Script','ذخیره سناریو در برنامه‌ریزی':'Save script to planner','پیشنهاد کلود':'Claude suggestion',
+'عملکرد محتوا':'Content performance','منتشرشده':'Published','مجموع دسترسی':'Total reach','ذخیره‌ها':'Saves','نرخ تعامل':'Engagement rate','بهترین محتوا بر اساس ذخیره':'Top content by saves','برای مشاهده این گزارش، محتوا را منتشرشده علامت بزن و آمار آن را وارد کن.':'To see this report, mark content as published and enter its statistics.','عملکرد فروش':'Sales performance','درآمد':'Revenue','تعداد سفارش‌ها':'Number of orders','پرفروش‌ترین محصول':'Best-selling product','درآمد بر اساس منبع سفارش':'Revenue by order source','اطلاعات و پشتیبان‌گیری':'Data and backup','اطلاعات در همین مرورگر و دستگاه به‌صورت خودکار ذخیره می‌شود.':'Data is saved automatically in this browser and on this device.','ذخیره‌سازی در این مرورگر مسدود است؛ تا رفع مشکل، به ذخیره خودکار اعتماد نکن.':'Storage is blocked in this browser; do not rely on autosave until fixed.','ذخیره خودکار جای فایل پشتیبان جداگانه را نمی‌گیرد.':'Autosave does not replace a separate backup file.','دانلود فایل پشتیبان':'Download backup file','بازیابی از فایل پشتیبان':'Restore from backup file','بازیابی، اطلاعات فعلی را با اطلاعات فایل جایگزین می‌کند. پیش از آن، برنامه یک نسخه ایمنی از اطلاعات فعلی می‌سازد.':'Restoring replaces current data with the file data. The app creates a safety copy of current data first.','روش پشتیبان‌گیری متنی (جایگزین)':'Text backup method (alternative)','برای تهیه یا بازیابی نسخه متنی، اینجا استفاده کن.':'Use this area to create or restore a text backup.','نمایش متن پشتیبان':'Show backup text','بازیابی از متن':'Restore from text','پاک‌کردن داده‌های نمونه':'Clear sample data',
+'نام محصول':'Product name','قیمت فروش':'Sale price','چرم':'Leather','یراق‌آلات':'Hardware','نخ و ملزومات':'Thread and supplies','دستمزد':'Labor','سایر هزینه‌ها':'Other costs','مجموع هزینه':'Total cost','حاشیه سود':'Profit margin','موجودی':'Stock','ایده یا عنوان':'Idea or title','نوع محتوا':'Content type','تاریخ':'Date','وضعیت':'Status','کپشن یا یادداشت':'Caption or notes','سناریوی ویدئو':'Video script','دسترسی (پس از انتشار)':'Reach (after publishing)','پسندها':'Likes','دیدگاه‌ها':'Comments','کلیک روی پیوند':'Link clicks','ویرایش محتوا':'Edit content','محتوای جدید':'New content','ویرایش محصول':'Edit product','محصول جدید':'New product','نام مشتری':'Customer name','محصول':'Product','تعداد':'Quantity','قیمت هر عدد (خالی = قیمت محصول)':'Unit price (blank = product price)','وضعیت سفارش':'Order status','منبع سفارش':'Order source','ویرایش سفارش':'Edit order','سفارش جدید':'New order',
+'ذخیره':'Save','حذف':'Delete','انصراف':'Cancel','ادامه':'Continue','تأیید':'Confirm','تأیید و بازیابی':'Confirm and restore','حذف این مورد؟':'Delete this item?','این مورد حذف خواهد شد. این کار قابل بازگشت نیست.':'This item will be deleted. This action cannot be undone.','ابتدا عنوان را وارد کن':'Enter a title first','ابتدا نام محصول را وارد کن':'Enter a product name first','ابتدا یک محصول ثبت کن':'Add a product first','موردی برای حذف پیدا نشد':'No item found to delete','حذف شد':'Deleted','مشتری':'Customer','(محصول حذف‌شده)':'(Deleted product)',
+'ریلز':'Reel','پست':'Post','استوری':'Story','ایده':'Idea','برنامه‌ریزی‌شده':'Planned','منتشرشده':'Published','جدید':'New','در حال آماده‌سازی':'In progress','ارسال‌شده':'Shipped','تکمیل‌شده':'Completed','لغوشده':'Cancelled','اینستاگرام':'Instagram','پیام مستقیم':'Direct message','بازارچه':'Market','وب‌سایت':'Website','سایر':'Other',
+'تبدیل مبالغ یورو به تومان':'Convert euro amounts to toman','مبالغ ذخیره‌شده با یورو وارد شده‌اند. پس از تهیه نسخه پشتیبان، آن‌ها را یک‌بار به تومان تبدیل کن.':'Saved amounts are in euros. After creating a backup, convert them to toman once.','تبدیل مبالغ ذخیره‌شده':'Convert saved amounts','مشخص کن هر یورو چند تومان است. این تبدیل، تمام مبالغ محصولات و سفارش‌های این برنامه را تغییر می‌دهد.':'Enter the toman value of one euro. This conversion changes all product and order amounts in the app.','تومان به ازای هر یورو':'Toman per euro','مبالغ به تومان تبدیل شدند':'Amounts converted to toman','متن پشتیبان معتبر را وارد کن.':'Enter valid backup text.','فایل پشتیبان معتبر نیست یا ساختار آن کامل نیست.':'The backup file is invalid or incomplete.','اطلاعات بازیابی شد؛ نسخه ایمنی قبلی هم نگهداری شد.':'Data restored; the previous safety copy was also retained.'
+};
+function setLanguage(lang){appLang=lang==='en'?'en':'fa';try{localStorage.setItem(LANG_KEY,appLang)}catch(e){}applyLanguage()}
+function translateText(value){if(appLang!=='en')return value;let out=value;const keys=Object.keys(EN).sort((a,b)=>b.length-a.length);for(const k of keys){if(out===k)return EN[k];if(out.includes(k))out=out.split(k).join(EN[k])}return out}
+function applyLanguage(){
+ document.documentElement.lang=appLang;document.documentElement.dir=appLang==='en'?'ltr':'rtl';
+ const sw=$('#languageSwitch');if(sw)sw.value=appLang;
+ const root=document.body; if(!root)return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ for(const n of nodes){const el=n.parentElement;if(!el||el.closest('input,textarea,pre,code,.h,[contenteditable="true"],#languageSwitch'))continue;
+   if(!Object.prototype.hasOwnProperty.call(n,'__hanaFaText'))n.__hanaFaText=n.nodeValue;
+   const original=n.__hanaFaText;const next=appLang==='en'?translateText(original):original;
+   if(n.nodeValue!==next)n.nodeValue=next;
+ }
+ root.querySelectorAll('[placeholder]').forEach(el=>{
+   if(!el.hasAttribute('data-hana-fa-placeholder'))el.setAttribute('data-hana-fa-placeholder',el.getAttribute('placeholder'));
+   const original=el.getAttribute('data-hana-fa-placeholder');
+   el.setAttribute('placeholder',appLang==='en'?translateText(original):original);
+ });
+ const sub=$('#sub');if(sub)sub.textContent=appLang==='en'?translateText(S.sample?'استودیو · داده‌های نمونه (از بخش گزارش‌ها قابل پاک‌کردن)':'استودیو مدیریت برند'):(S.sample?'استودیو · داده‌های نمونه (از بخش گزارش‌ها قابل پاک‌کردن)':'استودیو مدیریت برند');
+}
+try{appLang=localStorage.getItem(LANG_KEY)==='en'?'en':'fa'}catch(e){}
+
 const TABS=[['plan','برنامه‌ریزی'],['products','محصولات'],['orders','سفارش‌ها'],['ideas','ایده‌ها'],['results','گزارش‌ها']];
 function render(){
   $('#nav').innerHTML=TABS.map(([k,l])=>`<button data-a="tab" data-id="${k}" class="${k===tab?'on':''}">${l}</button>`).join('');
   $('#sub').textContent=S.sample?'استودیو · داده‌های نمونه (از بخش گزارش‌ها قابل پاک‌کردن)':'استودیو مدیریت برند';
   $('#main').innerHTML=VIEWS[tab]();
+  applyLanguage();
 }
 S=load();if(!S.products&&!storageIssue)S=seed();sel.p=(S.products[0]||{}).name||'';if(!storageIssue)save();render();
 claude_init();
